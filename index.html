@@ -1,0 +1,360 @@
+<!DOCTYPE html>
+<html>
+  <head>
+    <base target="_top">
+    <meta charset="UTF-8">
+    <style>
+      body { font-family: 'Segoe UI', Arial, sans-serif; margin: 0; padding: 0; background-color: #f4f4f4; }
+      
+      #loginScreen { display: flex; flex-direction: column; align-items: center; justify-content: center; height: 100vh; background-color: #2c2c2c; }
+      .login-box { background: white; padding: 40px; border-radius: 8px; box-shadow: 0 4px 15px rgba(0,0,0,0.3); width: 320px; }
+      .login-box h2 { text-align: center; color: #333; margin-top: 0; margin-bottom: 25px; letter-spacing: 1px; }
+      .login-box label { display: block; color: #555; font-weight: bold; margin-bottom: 5px; font-size: 13px;}
+      .login-box input { width: 100%; padding: 11px; margin-bottom: 20px; border: 1px solid #ccc; border-radius: 4px; box-sizing: border-box; font-size: 14px; }
+      
+      #errorMsg { color: #fff; background-color: #d9534f; padding: 10px; border-radius: 4px; font-size: 13px; text-align: center; margin-bottom: 15px; display: none; font-weight: bold; line-height: 1.4; }
+      #loading { display: none; color: #0056b3; font-weight: bold; margin: 15px 0; font-size: 14px; }
+      
+      .discount-badge-container { background-color: #fff; border-left: 5px solid #0056b3; padding: 15px; margin-bottom: 15px; border-radius: 4px; box-shadow: 0 1px 3px rgba(0,0,0,0.1); display: none; }
+      .discount-badge-title { font-size: 12px; color: #666; font-weight: bold; text-transform: uppercase; margin: 0; }
+      .discount-badge-value { font-size: 18px; color: #111; font-weight: bold; margin: 5px 0 0 0; }
+
+      #appScreen { display: none; padding: 20px; min-height: 100vh; box-sizing: border-box; } 
+      .sidebar { width: 300px; background: #333; color: white; padding: 20px; border-radius: 8px; flex-shrink: 0; box-shadow: 0 2px 8px rgba(0,0,0,0.15); display: flex; flex-direction: column; }
+      .sidebar-content { flex-grow: 1; }
+      .main-content { flex-grow: 1; padding-left: 20px; overflow-x: auto; position: relative; }
+      
+      /* Dashboard Header Setup to house Title and Top Right Logout Layout */
+      .dashboard-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; }
+      .dashboard-header h2 { margin: 0; color: #333; }
+      
+      .sidebar label { display: block; margin-top: 12px; font-size: 13px; font-weight: bold; color: #ffd700; text-transform: uppercase; letter-spacing: 0.5px; }
+      .sidebar input, .sidebar select { width: 100%; padding: 9px; margin-top: 5px; border-radius: 4px; border: none; box-sizing: border-box; font-size: 14px; background-color: #fff; color: #000; }
+      input[readonly] { background-color: #ddd; color: #333; font-weight: bold; cursor: not-allowed; }
+      .locked-field { background-color: #555 !important; color: #fff !important; border: 1px solid #666 !important; font-weight: bold; }
+      
+      button { width: 100%; padding: 11px; background: #28a745; color: white; border: none; border-radius: 4px; cursor: pointer; font-size: 15px; font-weight: bold; margin-top: 15px; transition: background 0.2s; }
+      button:hover { background: #218838; }
+      button:disabled { background: #6c757d; cursor: not-allowed; }
+      
+      /* Custom Styling for Reset and Top-Right Log Out buttons */
+      .reset-btn { background: #6c757d; margin-top: 15px; }
+      .reset-btn:hover { background: #5a6268; }
+      .logout-btn { background: #c82333; width: auto; padding: 8px 16px; font-size: 14px; margin-top: 0; }
+      .logout-btn:hover { background: #bd2130; }
+
+      table { width: 100%; border-collapse: collapse; margin-top: 5px; background: white; min-width: 900px; box-shadow: 0 1px 4px rgba(0,0,0,0.1); border-radius: 4px; overflow: hidden; }
+      th, td { border: 1px solid #ddd; padding: 11px; text-align: center; font-size: 13px; }
+      th { background-color: #333; color: white; font-weight: 600; }
+      
+      .header-walkin { background-color: #0056b3; }
+      .header-website { background-color: #28a745; }
+      .header-ota { background-color: #c82333; }
+      .highlight-price { background-color: #e2f0d9; font-weight: bold; color: #2e7d32; }
+    </style>
+  </head>
+  <body>
+
+    <div id="loginScreen">
+      <div class="login-box">
+        <h2>SALT STAYZ</h2>
+        <div id="errorMsg">Authentication Message Placeholder</div>
+        
+        <label for="loginId">User ID</label>
+        <input type="text" id="loginId" autocomplete="username">
+        
+        <label for="loginPass">Password</label>
+        <input type="password" id="loginPass" autocomplete="current-password">
+        
+        <button onclick="attemptLogin()" id="loginBtn">Login</button>
+      </div>
+    </div>
+
+    <div id="appScreen">
+      <div class="sidebar">
+        <div class="sidebar-content">
+          <h2 style="color: white; margin-top: 0; border-bottom: 2px solid #555; padding-bottom: 10px;">SALT STAYZ</h2>
+          
+          <label>Assigned Property</label>
+          <input type="text" id="property" class="locked-field" readonly>
+
+          <label>Arrival Date</label>
+          <input type="date" id="arrivalDate" onchange="syncDateConstraints(); calculateAutoFields();">
+
+          <label>Departure Date</label>
+          <input type="date" id="departureDate" onchange="calculateAutoFields()">
+
+          <label>Rate Plan</label>
+          <select id="ratePlan">
+            <option value="EP">EP</option>
+            <option value="CP">CP</option>
+            <option value="MAP">MAP</option>
+          </select>
+
+          <label># of Rooms</label>
+          <input type="number" id="noOfRooms" value="1" min="1" onchange="updatePaxDropdown(); calculateAutoFields();">
+
+          <label>Total no. of PAX</label>
+          <select id="pax" onchange="calculateAutoFields()"></select>
+
+          <label>Length of Stay</label>
+          <input type="number" id="lengthOfStay" readonly>
+
+          <label># of Extra Bed</label>
+          <input type="number" id="extraBeds" readonly>
+
+          <button onclick="fetchRates()" id="calcBtn">Calculate Rates</button>
+          <button onclick="resetFilters()" class="reset-btn">Reset Filters</button>
+        </div>
+      </div>
+
+      <div class="main-content">
+        <div class="dashboard-header">
+          <h2>Live Price Dashboard</h2>
+          <button onclick="triggerLogout()" class="logout-btn">Log Out</button>
+        </div>
+        
+        <div class="discount-badge-container" id="discountContainer">
+          <p class="discount-badge-title">Applied Dynamic Matrix Discount Criteria</p>
+          <p class="discount-badge-value" id="discountValue">None</p>
+        </div>
+
+        <div id="loading">Processing spreadsheet data arrays, please wait...</div>
+        
+        <table id="resultsTable">
+          <thead>
+            <tr>
+              <th rowspan="2">Room Type</th>
+              <th rowspan="2">Room Price</th>
+              <th rowspan="2">Meal Plan</th>
+              <th rowspan="2">Extra Bed</th>
+              <th colspan="3" class="header-walkin">Walk-in</th>
+              <th colspan="3" class="header-website">Website</th>
+              <th colspan="3" class="header-ota">OTA</th>
+            </tr>
+            <tr>
+              <th>Discount</th><th>Final Price</th><th>Daily Final</th>
+              <th>Discount</th><th>Final Price</th><th>Daily Final</th>
+              <th>Discount</th><th>Final Price</th><th>Daily Final</th>
+            </tr>
+          </thead>
+          <tbody>
+            </tbody>
+        </table>
+      </div>
+    </div>
+
+    <script>
+      function attemptLogin() {
+        const id = document.getElementById('loginId').value;
+        const pass = document.getElementById('loginPass').value;
+        const btn = document.getElementById('loginBtn');
+        const errorDiv = document.getElementById('errorMsg');
+        
+        if(!id || !pass) {
+          errorDiv.innerText = "Please complete both fields.";
+          errorDiv.style.display = 'block';
+          return;
+        }
+
+        errorDiv.style.display = 'none';
+        btn.innerText = "Verifying Credentials...";
+        btn.disabled = true;
+        
+        google.script.run
+          .withSuccessHandler(handleLoginResponse)
+          .withFailureHandler(handleCriticalFailure)
+          .authenticateUser(id, pass);
+      }
+
+      function handleLoginResponse(response) {
+        const btn = document.getElementById('loginBtn');
+        btn.innerText = "Login";
+        btn.disabled = false;
+
+        if (response && response.success) {
+          document.getElementById('loginScreen').style.display = 'none';
+          document.getElementById('appScreen').style.display = 'flex';
+          document.getElementById('property').value = response.propertyName;
+          
+          resetFilters(); 
+        } else {
+          const errorDiv = document.getElementById('errorMsg');
+          errorDiv.innerText = response ? response.message : "Authentication processing error.";
+          errorDiv.style.display = 'block';
+        }
+      }
+
+      function handleCriticalFailure(error) {
+        const btn = document.getElementById('loginBtn');
+        if(btn) { btn.innerText = "Login"; btn.disabled = false; }
+        const errorDiv = document.getElementById('errorMsg');
+        errorDiv.innerText = "Execution Request Halted: " + (error ? error.message : "API Connection Failed.");
+        errorDiv.style.display = 'block';
+      }
+
+      function triggerLogout() {
+        document.getElementById('loginId').value = "";
+        document.getElementById('loginPass').value = "";
+        document.getElementById('property').value = "";
+        document.getElementById('discountContainer').style.display = "none";
+        document.querySelector('#resultsTable tbody').innerHTML = "";
+        
+        document.getElementById('appScreen').style.display = 'none';
+        document.getElementById('loginScreen').style.display = 'flex';
+      }
+
+      // Safe clean UI filter parameters flush system
+      function resetFilters() {
+        document.getElementById('arrivalDate').valueAsDate = new Date();
+        document.getElementById('departureDate').value = "";
+        syncDateConstraints();
+        document.getElementById('ratePlan').value = "EP";
+        document.getElementById('noOfRooms').value = "1";
+        updatePaxDropdown();
+        calculateAutoFields();
+        document.querySelector('#resultsTable tbody').innerHTML = "";
+        document.getElementById('discountContainer').style.display = "none";
+      }
+
+      // Blocking rule constraints picker calendar algorithm
+      function syncDateConstraints() {
+        let arrivalInput = document.getElementById('arrivalDate');
+        let departureInput = document.getElementById('departureDate');
+        
+        if (arrivalInput.value) {
+          let parts = arrivalInput.value.split('-');
+          let arrivalDateObj = new Date(parts[0], parts[1] - 1, parts[2]);
+          
+          // Departure date must be at least 1 day after arrival date
+          arrivalDateObj.setDate(arrivalDateObj.getDate() + 1);
+          
+          let minDepartureStr = arrivalDateObj.getFullYear() + '-' + 
+            String(arrivalDateObj.getMonth() + 1).padStart(2, '0') + '-' + 
+            String(arrivalDateObj.getDate()).padStart(2, '0');
+          
+          departureInput.min = minDepartureStr;
+          
+          if (departureInput.value && departureInput.value < minDepartureStr) {
+            departureInput.value = minDepartureStr;
+          }
+        }
+      }
+
+      function updatePaxDropdown() {
+        let rooms = parseInt(document.getElementById('noOfRooms').value) || 1;
+        let paxSelect = document.getElementById('pax');
+        paxSelect.innerHTML = ""; 
+        let maxPax = (rooms * 2) + rooms; 
+        for(let i = rooms; i <= maxPax; i++) {
+          let option = document.createElement('option');
+          option.text = option.value = i;
+          paxSelect.add(option);
+        }
+      }
+
+      function calculateAutoFields() {
+        let arrivalStr = document.getElementById('arrivalDate').value;
+        let departureStr = document.getElementById('departureDate').value;
+        
+        if(arrivalStr && departureStr) {
+          let arrival = new Date(arrivalStr);
+          let departure = new Date(departureStr);
+          arrival.setHours(0,0,0,0);
+          departure.setHours(0,0,0,0);
+          
+          if(departure > arrival) {
+            let diffTime = Math.abs(departure - arrival);
+            let diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24)); 
+            document.getElementById('lengthOfStay').value = diffDays;
+          } else {
+            document.getElementById('lengthOfStay').value = 0;
+          }
+        } else {
+          document.getElementById('lengthOfStay').value = 0;
+        }
+
+        let pax = parseInt(document.getElementById('pax').value) || 0;
+        let rooms = parseInt(document.getElementById('noOfRooms').value) || 1;
+        let extra = pax - (rooms * 2);
+        document.getElementById('extraBeds').value = extra > 0 ? extra : 0;
+      }
+
+      function fetchRates() {
+        const calcBtn = document.getElementById('calcBtn');
+        const loadIndicator = document.getElementById('loading');
+        
+        loadIndicator.style.display = "block";
+        calcBtn.disabled = true;
+        
+        const inputs = {
+          property: document.getElementById('property').value, 
+          arrivalDate: document.getElementById('arrivalDate').value,
+          ratePlan: document.getElementById('ratePlan').value,
+          noOfRooms: document.getElementById('noOfRooms').value,
+          extraBeds: document.getElementById('extraBeds').value,
+          lengthOfStay: document.getElementById('lengthOfStay').value || 1,
+          pax: document.getElementById('pax').value
+        };
+
+        if(!inputs.arrivalDate || !inputs.lengthOfStay || inputs.lengthOfStay <= 0) {
+          alert("Please verify input dates parameters configurations. Departure date must occur after Check-In Arrival date.");
+          loadIndicator.style.display = "none";
+          calcBtn.disabled = false;
+          return;
+        }
+
+        google.script.run
+          .withSuccessHandler(renderTable)
+          .withFailureHandler(function(err) {
+             alert("Engine error processing calculations: " + err.message);
+             loadIndicator.style.display = "none";
+             calcBtn.disabled = false;
+          })
+          .calculateRates(inputs);
+      }
+
+      function renderTable(response) {
+        document.getElementById('loading').style.display = "none";
+        document.getElementById('calcBtn').disabled = false;
+        
+        const tbody = document.querySelector('#resultsTable tbody');
+        const discountContainer = document.getElementById('discountContainer');
+        const discountValue = document.getElementById('discountValue');
+        
+        tbody.innerHTML = ""; 
+
+        if (!response.success) {
+          alert("Application Error Message: " + response.error);
+          discountContainer.style.display = "none";
+          return;
+        }
+
+        discountValue.innerText = response.discountType;
+        discountContainer.style.display = "block";
+
+        response.calculations.forEach(row => {
+          let tr = `<tr>
+            <td style="font-weight:bold; text-align: left; background-color: #fafafa;">${row.roomType}</td>
+            <td>₹${row.roomPrice.toFixed(0)}</td>
+            <td>₹${row.mealAddition.toFixed(0)}</td>
+            <td>₹${row.extraBedTotal.toFixed(0)}</td>
+            
+            <td style="color: #c82333;">-₹${row.walkin.discount.toFixed(0)}</td>
+            <td class="highlight-price">₹${row.walkin.final.toFixed(0)}</td>
+            <td>₹${row.walkin.daily.toFixed(0)}</td>
+            
+            <td style="color: #c82333;">-₹${row.website.discount.toFixed(0)}</td>
+            <td class="highlight-price">₹${row.website.final.toFixed(0)}</td>
+            <td>₹${row.website.daily.toFixed(0)}</td>
+            
+            <td style="color: #c82333;">-₹${row.ota.discount.toFixed(0)}</td>
+            <td class="highlight-price">₹${row.ota.final.toFixed(0)}</td>
+            <td>₹${row.ota.daily.toFixed(0)}</td>
+          </tr>`;
+          tbody.innerHTML += tr;
+        });
+      }
+    </script>
+  </body>
+</html>
